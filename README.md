@@ -52,7 +52,8 @@ Para probar el registro de un médico: matrícula 345678 · Sofía Acosta · DNI
 - Aprueba o rechaza las solicitudes de cuenta de médicos.
 
 **Todos**
-- La sesión se conserva al cerrar la app (token guardado en el teléfono).
+- La sesión se conserva al cerrar la app (token guardado cifrado en el teléfono).
+- Los campos de contraseña tienen un botón para verla u ocultarla.
 - Registro de cuentas: el médico se verifica contra el registro de matrículas del backend y el paciente con su dirección validada con Georef.
 
 ## Estructura
@@ -75,8 +76,11 @@ src/
 
 - **Un solo Context (`SesionProvider`)** para lo que comparten varias pantallas: quién inició sesión, el paciente escaneado y las dosis suministradas. El resto del estado es local de cada pantalla (`useState`).
 - **El `value` del Provider va con `useMemo`** y sus funciones con `useCallback`, para que las pantallas no se rendericen de nuevo si nada cambió.
-- **AsyncStorage** guarda el token de la sesión, el paciente que se está atendiendo y las dosis todavía sin enviar. Al abrir la app el usuario se pide al servidor (`GET /api/auth/yo`); nunca se guarda la contraseña.
+- **El token se guarda con expo-secure-store** (`services/almacen-token.ts`): en el celular queda cifrado por el sistema (Keychain en iOS, Keystore en Android). En la web SecureStore no existe y queda en el navegador.
+- **AsyncStorage** guarda solo la atención en curso (el paciente que se está atendiendo y las dosis todavía sin enviar), que no es una credencial. Al abrir la app el usuario se pide al servidor (`GET /api/auth/yo`); nunca se guarda la contraseña.
 - **expo-local-authentication** pide huella o Face ID cada vez que se reabre la app con una sesión guardada; si falla, se puede entrar con la contraseña.
+- **El libro se pide por partes:** la calculadora pide una vez el índice de secciones (`/libro/categorias` y `/libro/fichas`, en paralelo) y después solo la sección que se abre, para el peso elegido. No se manda el libro entero.
+- **Ver contraseña** (`components/campo-texto.tsx`): la contraseña arranca oculta, se vuelve a ocultar si la app pasa a segundo plano (para que no aparezca en la captura de apps recientes) y, mientras está visible, en Android el teclado no la sugiere ni la aprende.
 - **Exportar PDF**: el archivo se llama "Historia clínica - Paciente - fecha" y se comparte con expo-sharing.
 - **Las listas se vuelven a pedir al servidor** después de cada escritura o al entrar a una pestaña: la fuente de verdad es la base de datos, no el estado local.
 - **Valores derivados no se guardan en estado:** el peso que usa la calculadora, la categoría elegida y las dosis calculadas se calculan en cada render a partir del estado real.

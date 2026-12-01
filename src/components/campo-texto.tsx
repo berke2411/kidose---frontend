@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useState } from 'react';
-import { KeyboardTypeOptions, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { AppState, KeyboardTypeOptions, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { COLORES } from '@/constants/colores';
 import { FUENTES } from '@/constants/tipografia';
@@ -28,8 +28,19 @@ export function CampoTexto({
   error,
   mensaje,
 }: Props) {
-  // Solo aplica a contraseñas: se oculta por defecto y el ojo la muestra.
+  // Solo para contraseñas: arranca oculta y el ojo la muestra mientras el usuario quiera.
   const [mostrar, setMostrar] = useState(false);
+  const contrasenaVisible = esContrasena && mostrar;
+
+  // Si la app pasa a segundo plano se vuelve a ocultar, para que no quede a la vista
+  // en la captura que el sistema muestra en las apps recientes.
+  useEffect(() => {
+    if (!esContrasena) return;
+    const suscripcion = AppState.addEventListener('change', (estado) => {
+      if (estado !== 'active') setMostrar(false);
+    });
+    return () => suscripcion.remove();
+  }, [esContrasena]);
 
   return (
     <View style={styles.contenedor}>
@@ -42,9 +53,11 @@ export function CampoTexto({
           value={value}
           onChangeText={onChangeText}
           secureTextEntry={esContrasena && !mostrar}
-          keyboardType={teclado}
+          // Con la contraseña visible, en Android este teclado no sugiere ni aprende lo que se escribe.
+          keyboardType={contrasenaVisible ? 'visible-password' : teclado}
           autoCapitalize={mayusculas ? 'words' : 'none'}
           autoCorrect={false}
+          spellCheck={false}
         />
         {esContrasena && (
           <Pressable
