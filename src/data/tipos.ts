@@ -63,17 +63,15 @@ export type ItemLibro = {
   correccion: string;
 };
 
+export type IndiceLibro = { clave: string; nombre: string };
+
 export type SeccionLibro = {
+  pesoIngresado: number;
+  peso: number;
   clave: string;
   nombre: string;
   nota: string | null;
   items: ItemLibro[];
-};
-
-export type TablaLibro = {
-  pesoIngresado: number;
-  peso: number;
-  categorias: SeccionLibro[];
 };
 
 export type Alergeno = { nombre: string; principioActivo: string };
@@ -101,12 +99,11 @@ export type ItemGeneral = {
   calculos: CalculoGeneral[];
 };
 
-export type FichaGeneral = { clave: string; nombre: string; items: ItemGeneral[] };
+export type FichaGeneral = { peso: number; clave: string; nombre: string; items: ItemGeneral[] };
 
-export type Generales = {
-  peso: number;
+export type IndiceFichas = {
+  fichas: IndiceLibro[];
   formulas: { nombre: string; texto: string }[];
-  fichas: FichaGeneral[];
 };
 
 export type DosisSuministrada = {

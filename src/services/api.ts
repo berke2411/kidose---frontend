@@ -4,12 +4,14 @@ import {
   Alergeno,
   Atencion,
   DosisSuministrada,
-  Generales,
+  FichaGeneral,
+  IndiceFichas,
+  IndiceLibro,
   Medico,
   Paciente,
   PesosLibro,
   ProfesionalRegistrado,
-  TablaLibro,
+  SeccionLibro,
   Usuario,
 } from '@/data/tipos';
 
@@ -133,12 +135,22 @@ export async function obtenerAlergenos() {
   return respuesta.alergenos;
 }
 
-export function obtenerTablaLibro(peso: number) {
-  return pedir<TablaLibro>(`/libro/tabla?peso=${peso}`);
+// El libro se pide por partes: el índice una vez y cada sección cuando se abre.
+export async function obtenerCategoriasLibro() {
+  const respuesta = await pedir<{ categorias: IndiceLibro[] }>('/libro/categorias');
+  return respuesta.categorias;
 }
 
-export function obtenerGenerales(peso: number) {
-  return pedir<Generales>(`/libro/generales?peso=${peso}`);
+export function obtenerSeccionLibro(clave: string, peso: number) {
+  return pedir<SeccionLibro>(`/libro/categorias/${clave}?peso=${peso}`);
+}
+
+export function obtenerIndiceFichas() {
+  return pedir<IndiceFichas>('/libro/fichas');
+}
+
+export function obtenerFicha(clave: string, peso: number) {
+  return pedir<FichaGeneral>(`/libro/fichas/${clave}?peso=${peso}`);
 }
 
 export function listarAtenciones(pacienteId: number) {

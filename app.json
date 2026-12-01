@@ -45,7 +45,8 @@
         {
           "faceIDPermission": "Kidose usa Face ID para confirmar tu identidad al abrir la app."
         }
-      ]
+      ],
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true,

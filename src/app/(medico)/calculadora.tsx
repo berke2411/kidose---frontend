@@ -12,8 +12,8 @@ import { TarjetaLibro } from '@/components/tarjeta-libro';
 import { COLORES } from '@/constants/colores';
 import { FUENTES } from '@/constants/tipografia';
 import { useSesion } from '@/context/sesion';
-import { Generales, ItemLibro, Medicamento, TablaLibro } from '@/data/tipos';
-import { obtenerGenerales, obtenerTablaLibro } from '@/services/api';
+import { FichaGeneral, IndiceFichas, IndiceLibro, ItemLibro, Medicamento, SeccionLibro } from '@/data/tipos';
+import { obtenerCategoriasLibro, obtenerFicha, obtenerIndiceFichas, obtenerSeccionLibro } from '@/services/api';
 import { useAlergenos } from '@/services/alergenos';
 import { usePesosLibro } from '@/services/pesos-libro';
 import { buscarAlergia } from '@/utils/alergias';
@@ -37,8 +37,10 @@ export default function CalculadoraScreen() {
   const { alergenos } = useAlergenos();
   const [pesoManual, setPesoManual] = useState(14);
   const [vista, setVista] = useState<'tabla' | 'otras'>('tabla');
-  const [tabla, setTabla] = useState<TablaLibro | null>(null);
-  const [generales, setGenerales] = useState<Generales | null>(null);
+  const [categorias, setCategorias] = useState<IndiceLibro[] | null>(null);
+  const [indiceFichas, setIndiceFichas] = useState<IndiceFichas | null>(null);
+  const [seccion, setSeccion] = useState<SeccionLibro | null>(null);
+  const [ficha, setFicha] = useState<FichaGeneral | null>(null);
   const [errorCarga, setErrorCarga] = useState('');
   const [reintento, setReintento] = useState(0);
   const [claveElegida, setClaveElegida] = useState<string | null>(null);
@@ -47,10 +49,42 @@ export default function CalculadoraScreen() {
   const pesoElegido = pacienteEscaneado ? pacienteEscaneado.pesoKg : pesoManual;
   const peso = pesos === null ? null : (normalizarPeso(pesos, pesoElegido) ?? pesos[0]);
 
+  // Índice de la vista actual (solo nombres) y sección abierta: la elegida o la primera.
+  const indice = vista === 'tabla' ? (categorias ?? []) : (indiceFichas?.fichas ?? []);
+  const claveActiva =
+    vista === 'otras' && claveElegida === 'referencias'
+      ? 'referencias'
+      : (indice.find((otra) => otra.clave === claveElegida) ?? indice[0])?.clave;
+
+  // 1) Los dos índices se piden una sola vez, en paralelo.
   useEffect(() => {
-    if (peso === null) return;
     let cancelado = false;
-    const pedido = vista === 'tabla' ? obtenerTablaLibro(peso).then(setTabla) : obtenerGenerales(peso).then(setGenerales);
+    Promise.all([obtenerCategoriasLibro(), obtenerIndiceFichas()])
+      .then(([nuevasCategorias, nuevoIndiceFichas]) => {
+        if (cancelado) return;
+        setCategorias(nuevasCategorias);
+        setIndiceFichas(nuevoIndiceFichas);
+      })
+      .catch((error) => {
+        if (!cancelado) setErrorCarga(error instanceof Error ? error.message : 'No se pudo cargar el libro.');
+      });
+    return () => {
+      cancelado = true;
+    };
+  }, [reintento]);
+
+  // 2) Solo se pide la sección abierta, para el peso actual.
+  useEffect(() => {
+    if (peso === null || claveActiva === undefined || claveActiva === 'referencias') return;
+    let cancelado = false;
+    const pedido =
+      vista === 'tabla'
+        ? obtenerSeccionLibro(claveActiva, peso).then((nueva) => {
+            if (!cancelado) setSeccion(nueva);
+          })
+        : obtenerFicha(claveActiva, peso).then((nueva) => {
+            if (!cancelado) setFicha(nueva);
+          });
     pedido
       .then(() => {
         if (!cancelado) setErrorCarga('');
@@ -61,7 +95,7 @@ export default function CalculadoraScreen() {
     return () => {
       cancelado = true;
     };
-  }, [peso, vista, reintento]);
+  }, [peso, vista, claveActiva, reintento]);
 
   function cambiarPeso(nuevoPeso: number) {
     if (pacienteEscaneado) {
@@ -76,15 +110,11 @@ export default function CalculadoraScreen() {
     cambiarPeso(nuevoPeso);
   }
 
-  const tablaLista = tabla !== null && tabla.peso === peso;
-  const generalesListas = generales !== null && generales.peso === peso;
-  const seccionesTabla = tablaLista ? tabla.categorias : [];
-  const fichas = generalesListas ? generales.fichas : [];
-  const secciones = vista === 'tabla' ? seccionesTabla : fichas;
-  const seccionTabla = seccionesTabla.find((seccion) => seccion.clave === claveElegida) ?? seccionesTabla[0];
-  const ficha = fichas.find((otra) => otra.clave === claveElegida) ?? fichas[0];
-  const claveActiva = vista === 'tabla' ? seccionTabla?.clave : claveElegida === 'referencias' ? 'referencias' : ficha?.clave;
-  const cargando = peso === null || (vista === 'tabla' ? !tablaLista : !generalesListas);
+  // Lo que llegó solo se muestra si corresponde a la sección y al peso actuales.
+  const seccionLista = seccion !== null && seccion.clave === claveActiva && seccion.peso === peso;
+  const fichaLista = ficha !== null && ficha.clave === claveActiva && ficha.peso === peso;
+  const cargando =
+    claveActiva !== 'referencias' && (peso === null || claveActiva === undefined || (vista === 'tabla' ? !seccionLista : !fichaLista));
 
   return (
     <View style={styles.pantalla}>
@@ -137,18 +167,18 @@ export default function CalculadoraScreen() {
 
       <View style={styles.barraCategorias}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filaCategorias}>
-          {secciones.map((seccion) => {
-            const estaActiva = seccion.clave === claveActiva;
+          {indice.map((opcion) => {
+            const estaActiva = opcion.clave === claveActiva;
             return (
               <Pressable
-                key={seccion.clave}
+                key={opcion.clave}
                 style={[styles.chipCategoria, estaActiva && styles.chipCategoriaActiva]}
-                onPress={() => setClaveElegida(seccion.clave)}>
-                <Text style={[styles.textoCategoria, estaActiva && styles.textoCategoriaActiva]}>{seccion.nombre}</Text>
+                onPress={() => setClaveElegida(opcion.clave)}>
+                <Text style={[styles.textoCategoria, estaActiva && styles.textoCategoriaActiva]}>{opcion.nombre}</Text>
               </Pressable>
             );
           })}
-          {vista === 'otras' && generalesListas && (
+          {vista === 'otras' && indiceFichas !== null && (
             <Pressable
               style={[styles.chipCategoria, claveActiva === 'referencias' && styles.chipCategoriaActiva]}
               onPress={() => setClaveElegida('referencias')}>
@@ -176,8 +206,8 @@ export default function CalculadoraScreen() {
         )}
 
         {vista === 'tabla' &&
-          seccionTabla !== undefined &&
-          seccionTabla.items.map((item) => (
+          seccionLista &&
+          seccion.items.map((item) => (
             <TarjetaLibro
               key={item.medicamentoId}
               item={item}
@@ -187,11 +217,10 @@ export default function CalculadoraScreen() {
               vecesSuministrada={dosisSuministradas.filter((dosis) => dosis.medicamentoId === item.medicamentoId).length}
             />
           ))}
-        {vista === 'tabla' && seccionTabla?.nota != null && <Text style={styles.nota}>{seccionTabla.nota}</Text>}
+        {vista === 'tabla' && seccionLista && seccion.nota !== null && <Text style={styles.nota}>{seccion.nota}</Text>}
 
         {vista === 'otras' &&
-          claveActiva !== 'referencias' &&
-          ficha !== undefined &&
+          fichaLista &&
           ficha.items.map((item) => (
             <TarjetaGeneral
               key={item.nombre}
@@ -200,10 +229,10 @@ export default function CalculadoraScreen() {
             />
           ))}
 
-        {vista === 'otras' && generalesListas && claveActiva === 'referencias' && (
+        {vista === 'otras' && indiceFichas !== null && claveActiva === 'referencias' && (
           <View style={styles.referencias}>
             <Text style={styles.tituloReferencia}>Fórmulas por edad</Text>
-            {generales.formulas.map((formula) => (
+            {indiceFichas.formulas.map((formula) => (
               <Text key={formula.nombre} style={styles.textoReferencia}>
                 {formula.nombre}: {formula.texto}
               </Text>

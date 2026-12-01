@@ -1,4 +1,6 @@
-import { KeyboardTypeOptions, StyleSheet, Text, TextInput, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useState } from 'react';
+import { KeyboardTypeOptions, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { COLORES } from '@/constants/colores';
 import { FUENTES } from '@/constants/tipografia';
@@ -26,20 +28,34 @@ export function CampoTexto({
   error,
   mensaje,
 }: Props) {
+  // Solo aplica a contraseñas: se oculta por defecto y el ojo la muestra.
+  const [mostrar, setMostrar] = useState(false);
+
   return (
     <View style={styles.contenedor}>
       <Text style={styles.etiqueta}>{etiqueta}</Text>
-      <TextInput
-        style={[styles.input, error ? styles.inputConError : null]}
-        placeholder={placeholder}
-        placeholderTextColor={COLORES.grisIconoInactivo}
-        value={value}
-        onChangeText={onChangeText}
-        secureTextEntry={esContrasena}
-        keyboardType={teclado}
-        autoCapitalize={mayusculas ? 'words' : 'none'}
-        autoCorrect={false}
-      />
+      <View>
+        <TextInput
+          style={[styles.input, esContrasena && styles.inputConOjo, error ? styles.inputConError : null]}
+          placeholder={placeholder}
+          placeholderTextColor={COLORES.grisIconoInactivo}
+          value={value}
+          onChangeText={onChangeText}
+          secureTextEntry={esContrasena && !mostrar}
+          keyboardType={teclado}
+          autoCapitalize={mayusculas ? 'words' : 'none'}
+          autoCorrect={false}
+        />
+        {esContrasena && (
+          <Pressable
+            style={styles.botonOjo}
+            onPress={() => setMostrar(!mostrar)}
+            accessibilityRole="button"
+            accessibilityLabel={mostrar ? 'Ocultar contraseña' : 'Mostrar contraseña'}>
+            <Ionicons name={mostrar ? 'eye-off-outline' : 'eye-outline'} size={22} color={COLORES.gris} />
+          </Pressable>
+        )}
+      </View>
       {error ? (
         <Text style={styles.error}>{error}</Text>
       ) : mensaje ? (
@@ -69,6 +85,18 @@ const styles = StyleSheet.create({
     fontFamily: FUENTES.normal,
     color: COLORES.texto,
     backgroundColor: COLORES.blanco,
+  },
+  inputConOjo: {
+    paddingRight: 52,
+  },
+  botonOjo: {
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    bottom: 0,
+    width: 52,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   inputConError: {
     borderColor: COLORES.rojoAcento,

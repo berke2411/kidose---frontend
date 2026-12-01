@@ -3,6 +3,7 @@ import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, 
 
 import { PantallaBloqueo } from '@/components/pantalla-bloqueo';
 import { DosisSuministrada, ItemLibro, Paciente, Usuario } from '@/data/tipos';
+import { borrarToken, guardarToken, leerToken } from '@/services/almacen-token';
 import {
   actualizarPesoPaciente,
   alVencerSesion,
@@ -49,18 +50,17 @@ export function SesionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     async function recuperarSesion() {
-      const json = await AsyncStorage.getItem(CLAVE_SESION);
-      if (json === null) return;
+      const tokenGuardado = await leerToken();
+      if (tokenGuardado === null) return;
 
-      const guardada = JSON.parse(json);
-      if (!guardada.token) return;
-
-      fijarToken(guardada.token);
+      fijarToken(tokenGuardado);
       const usuarioActual = await obtenerUsuarioActual();
-      setToken(guardada.token);
+      setToken(tokenGuardado);
       setUsuario(usuarioActual);
       setBloqueada(true);
 
+      const json = await AsyncStorage.getItem(CLAVE_SESION);
+      const guardada = json === null ? {} : JSON.parse(json);
       if (usuarioActual.rol === 'medico' && guardada.pacienteId) {
         const paciente = await obtenerPaciente(guardada.pacienteId);
         setPesoGuardado(paciente.pesoKg);
@@ -81,16 +81,26 @@ export function SesionProvider({ children }: { children: ReactNode }) {
       .finally(() => setListo(true));
   }, [desbloquear]);
 
+  // El token (la credencial) va al almacenamiento seguro.
+  useEffect(() => {
+    if (!listo) return;
+    if (token === null) {
+      borrarToken();
+    } else {
+      guardarToken(token);
+    }
+  }, [token, listo]);
+
+  // La atención en curso no tiene credenciales: sigue en AsyncStorage.
   useEffect(() => {
     if (!listo) return;
     const sesionGuardada = {
-      token,
       pacienteId: pacienteEscaneado?.id ?? null,
       pesoPaciente: pacienteEscaneado?.pesoKg ?? null,
       dosisSuministradas,
     };
     AsyncStorage.setItem(CLAVE_SESION, JSON.stringify(sesionGuardada));
-  }, [token, pacienteEscaneado, dosisSuministradas, listo]);
+  }, [pacienteEscaneado, dosisSuministradas, listo]);
 
   const terminarAtencion = useCallback(() => {
     setPacienteEscaneado(null);
