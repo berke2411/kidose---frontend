@@ -217,6 +217,9 @@ export default function CalculadoraScreen() {
               vecesSuministrada={dosisSuministradas.filter((dosis) => dosis.medicamentoId === item.medicamentoId).length}
             />
           ))}
+        {vista === 'tabla' && seccionLista && seccion.items.length === 0 && (
+          <Text style={styles.nota}>El libro no trae indicaciones de esta sección para {formatearNumero(seccion.peso)} kg.</Text>
+        )}
         {vista === 'tabla' && seccionLista && seccion.nota !== null && <Text style={styles.nota}>{seccion.nota}</Text>}
 
         {vista === 'otras' &&
